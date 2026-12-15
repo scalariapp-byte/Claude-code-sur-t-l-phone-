@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#141413">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icone.svg">
+<title>Claude Code</title>
+<style>
+:root{--fond:#141413;--carte:#1f1e1c;--carte2:#2a2926;--ligne:#3a3935;--texte:#f0eee6;--doux:#a6a39a;--accent:#d97757;--ok:#7fb069;--err:#e5675c;--rayon:14px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--texte);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--ligne)}
+header h1{font-size:17px;margin:0;flex:1}
+header .pastille{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--carte2);color:var(--doux)}
+.pastille.ok{color:var(--ok)} .pastille.err{color:var(--err)}
+main{flex:1;overflow:hidden;position:relative}
+section{position:absolute;inset:0;display:none;flex-direction:column;overflow:auto;padding:14px}
+section.visible{display:flex}
+nav{display:flex;border-top:1px solid var(--ligne);padding-bottom:env(safe-area-inset-bottom);background:var(--fond)}
+nav button{flex:1;background:none;border:0;color:var(--doux);padding:9px 2px 8px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button svg{width:22px;height:22px}
+nav button.actif{color:var(--accent)}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--carte2);border:1px solid var(--ligne);border-radius:10px;padding:10px 14px;min-height:44px}
+.btn.principal{background:var(--accent);border-color:var(--accent);color:#1a1a18;font-weight:600}
+.btn.petit{min-height:34px;padding:5px 10px;font-size:14px}
+.btn:disabled{opacity:.5}
+input,select,textarea{background:var(--carte);border:1px solid var(--ligne);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
+textarea{resize:none}
+.carte{background:var(--carte);border:1px solid var(--ligne);border-radius:var(--rayon);padding:14px;margin-bottom:12px}
+.carte h2{font-size:15px;margin:0 0 8px}
+.doux{color:var(--doux);font-size:14px}
+.rangee{display:flex;gap:8px;align-items:center}
+.rangee>*{min-width:0}
+.pile>*+*{margin-top:8px}
+/* Claude */
+#fil{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.bulle{max-width:92%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.moi{align-self:flex-end;background:var(--carte2);border-bottom-right-radius:5px}
+.ia{align-self:flex-start;background:var(--carte);border:1px solid var(--ligne);border-bottom-left-radius:5px}
+.outil{align-self:flex-start;font:12.5px ui-monospace,Menlo,monospace;color:var(--doux);background:none;border:1px dashed var(--ligne);border-radius:10px;padding:6px 10px;max-width:92%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fin{align-self:center;font-size:12px;color:var(--doux)}
+.erreur{color:var(--err)}
+#saisie{display:flex;gap:8px;align-items:flex-end;padding-top:8px}
+#saisie textarea{max-height:40vh}
+pre{font:12.5px/1.4 ui-monospace,Menlo,monospace;background:#0d0d0c;border:1px solid var(--ligne);border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all;margin:0;overflow:auto}
+#sortie{flex:1;min-height:120px}
+.projet{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--ligne)}
+.projet:last-child{border:0}
+.projet b{flex:1;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--carte2);color:var(--doux)}
+.grille{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.grille span:nth-child(odd){color:var(--doux)}
+.cache{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Claude Code</h1>
+  <select id="projet" class="btn petit" style="width:auto;max-width:45vw" aria-label="Projet"></select>
+  <span id="etatClaude" class="pastille">…</span>
+</header>
+<main>
+  <!-- Claude -->
+  <section id="v-claude" class="visible">
+    <div id="fil"><div class="fin">Écris ce que Claude doit faire dans le projet choisi en haut.</div></div>
+    <div class="rangee doux" style="font-size:13px;gap:6px">
+      <select id="mode" class="btn petit" style="width:auto" aria-label="Permissions">
+        <option value="acceptEdits">Modifie les fichiers</option>
+        <option value="plan">Plan seulement</option>
+        <option value="default">Prudent</option>
+        <option value="bypassPermissions">Tout autoriser</option>
+      </select>
+      <button class="btn petit" id="nouvelle">Nouvelle conversation</button>
+    </div>
+    <div id="saisie">
+      <textarea id="message" rows="1" placeholder="Demande à Claude…"></textarea>
+      <button class="btn principal" id="envoyer">Envoyer</button>
+    </div>
+  </section>
+
+  <!-- Projets -->
+  <section id="v-projets">
+    <div class="carte pile">
+      <h2>Nouveau projet</h2>
+      <div class="rangee"><input id="nomProjet" placeholder="mon-appli"><button class="btn principal" id="creer">Créer</button></div>
+      <div class="rangee"><input id="urlDepot" placeholder="https://github.com/…/depot.git"><button class="btn" id="cloner">Cloner</button></div>
+    </div>
+    <div class="carte" style="padding:0" id="listeProjets"></div>
+    <p class="doux" id="dossierProjets"></p>
+  </section>
+
+  <!-- Terminal -->
+  <section id="v-terminal">
+    <div class="rangee"><input id="commande" placeholder="ls, git status, npm test…" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn principal" id="executer">▶</button></div>
+    <div class="rangee" style="margin:8px 0;flex-wrap:wrap">
+      <button class="btn petit raccourci">git status</button>
+      <button class="btn petit raccourci">git log --oneline -10</button>
+      <button class="btn petit raccourci">ls -la</button>
+      <button class="btn petit raccourci">git pull</button>
+    </div>
+    <pre id="sortie">La commande s'exécute dans le projet choisi en haut.</pre>
+    <button class="btn petit cache" id="stopTerminal" style="margin-top:8px">Arrêter</button>
+  </section>
+
+  <!-- Assistant IA -->
+  <section id="v-assistant">
+    <div class="carte pile">
+      <h2>Assistant IA</h2>
+      <p class="doux" style="margin:0">Le tableau de bord de tes projets avec Claude Code : journal, projets, tokens, conversations. Il s'ouvre dans le navigateur du téléphone.</p>
+      <p id="assistantEtat" class="doux"></p>
+      <button class="btn principal" id="assistantInstaller">Installer Assistant IA</button>
+      <div class="rangee"><button class="btn" id="assistantDemarrer" style="flex:1">Démarrer et ouvrir</button><button class="btn" id="assistantArreter">Arrêter</button></div>
+      <p class="doux" style="margin:0;font-size:12.5px">Sur téléphone, les parties propres à Windows (fenêtres, mode jeu, Blender…) restent inactives.</p>
+    </div>
+    <div class="carte"><h2>Journal</h2><pre id="assistantJournal" style="max-height:40vh">—</pre></div>
+  </section>
+
+  <!-- Réglages -->
+  <section id="v-reglages">
+    <div class="carte"><h2>Installation</h2><div class="grille" id="versions"></div></div>
+    <div class="carte pile">
+      <h2>Connexion à Claude</h2>
+      <p class="doux" style="margin:0" id="connexion"></p>
+      <input id="cle" type="password" placeholder="Clé API (facultatif) : sk-ant-…" autocomplete="off">
+      <input id="modele" placeholder="Modèle (vide = celui par défaut)" autocapitalize="off">
+      <button class="btn" id="sauver">Enregistrer</button>
+    </div>
+    <div class="carte pile">
+      <h2>Actions</h2>
+      <button class="btn action" data-action="maj-claude">Installer / mettre à jour Claude Code</button>
+      <button class="btn action" data-action="installer-assistant">Installer / mettre à jour Assistant IA</button>
+      <button class="btn action" data-action="maj-interface">Mettre à jour cette interface</button>
+      <button class="btn action" data-action="verifier">Vérifier l'installation</button>
+      <pre id="sortieAction" class="cache" style="max-height:45vh"></pre>
+    </div>
+  </section>
+</main>
+<nav>
+  <button data-vue="claude" class="actif"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Claude</button>
+  <button data-vue="projets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Projets</button>
+  <button data-vue="terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 8 4 4-4 4M12 17h7"/></svg>Terminal</button>
+  <button data-vue="assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M7 9h4M7 13h10"/></svg>Assistant IA</button>
+  <button data-vue="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Réglages</button>
+</nav>
+<script>
+const $ = s => document.querySelector(s);
+// Le jeton arrive dans l'adresse (#jeton=…) quand « claude-tel » ouvre la page ; on le garde ensuite.
+const h = new URLSearchParams(location.hash.slice(1));
+if (h.get('jeton')) { localStorage.jeton = h.get('jeton'); history.replaceState(null, '', '/'); }
+async function api(chemin, corps) {
+  const r = await fetch(chemin, {method: corps ? 'POST' : 'GET', headers: {'X-Jeton': localStorage.jeton || '', 'Content-Type': 'application/json'},
+                                 body: corps ? JSON.stringify(corps) : undefined});
+  const j = await r.json().catch(() => ({erreur: 'Réponse illisible'}));
+  if (!r.ok) throw new Error(j.erreur || r.statusText);
+  return j;
+}
+const projet = () => $('#projet').value;
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- navigation ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('actif', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('visible', s.id === 'v-' + b.dataset.vue));
+  if (b.dataset.vue === 'projets') chargerProjets();
+  if (b.dataset.vue === 'reglages' || b.dataset.vue === 'assistant') chargerEtat();
+});
+
+// ---------- suivi d'une tâche ----------
+async function suivre(id, surLigne, surFin) {
+  let depuis = 0;
+  for (;;) {
+    let t;
+    try { t = await api('/api/tache/' + id + '?depuis=' + depuis); } catch (e) { surFin({code: -1, erreur: e.message}); return; }
+    t.lignes.forEach(surLigne);
+    depuis = t.total;
+    if (t.fini) { surFin(t); return; }
+    await attendre(600);
+  }
+}
+
+// ---------- Claude ----------
+const fil = $('#fil');
+let tacheClaude = null;
+function bulle(classe, texte) {
+  const d = document.createElement('div'); d.className = classe; d.textContent = texte;
+  fil.appendChild(d); fil.scrollTop = fil.scrollHeight; return d;
+}
+function resumeOutil(nom, e) {
+  e = e || {};
+  const v = e.command || e.file_path || e.path || e.pattern || e.url || e.description || '';
+  return '⚙ ' + nom + (v ? ' · ' + String(v).split('\n')[0] : '');
+}
+function lireEvenement(ligne) {
+  let ev; try { ev = JSON.parse(ligne); } catch { if (ligne.trim()) bulle('outil', ligne); return; }
+  if (ev.type === 'assistant' && ev.message) {
+    for (const c of ev.message.content || []) {
+      if (c.type === 'text' && c.text.trim()) bulle('bulle ia', c.text);
+      else if (c.type === 'tool_use') bulle('outil', resumeOutil(c.name, c.input));
+    }
+  } else if (ev.type === 'result') {
+    if (ev.is_error) bulle('bulle ia erreur', ev.result || 'Erreur');
+    const cout = ev.total_cost_usd != null ? ' · ' + ev.total_cost_usd.toFixed(3) + ' $' : '';
+    bulle('fin', 'Terminé en ' + Math.round((ev.duration_ms || 0) / 1000) + ' s' + cout);
+  }
+}
+async function envoyer() {
+  const m = $('#message').value.trim();
+  if (tacheClaude) { await api('/api/tache/' + tacheClaude + '/arreter', {}); return; }
+  if (!m) return;
+  $('#message').value = ''; ajuster();
+  bulle('bulle moi', m);
+  try {
+    const t = await api('/api/claude', {message: m, projet: projet(), mode: $('#mode').value});
+    tacheClaude = t.id; $('#envoyer').textContent = 'Stop';
+    const attente = bulle('fin', 'Claude réfléchit…');
+    await suivre(t.id, l => { attente.remove(); lireEvenement(l); }, f => {
+      attente.remove();
+      if (f.code) bulle('fin erreur', f.erreur || (f.code < 0 ? 'Arrêté' : 'Claude s\'est arrêté (code ' + f.code + ')'));
+    });
+  } catch (e) { bulle('bulle ia erreur', e.message); }
+  tacheClaude = null; $('#envoyer').textContent = 'Envoyer';
+}
+$('#envoyer').onclick = envoyer;
+function ajuster() { const t = $('#message'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+$('#message').addEventListener('input', ajuster);
+$('#nouvelle').onclick = async () => {
+  await api('/api/session/nouvelle', {projet: projet()});
+  fil.innerHTML = ''; bulle('fin', 'Nouvelle conversation dans « ' + (projet() || 'projets') + ' »');
+};
+$('#mode').onchange = () => api('/api/reglages', {mode: $('#mode').value});
+
+// ---------- Projets ----------
+async function chargerProjets() {
+  const liste = await api('/api/projets');
+  const choix = projet() || localStorage.projet || '';
+  $('#projet').innerHTML = '<option value="">(dossier projets)</option>' + liste.map(p => `<option>${p.nom.replace(/</g, '&lt;')}</option>`).join('');
+  $('#projet').value = liste.some(p => p.nom === choix) ? choix : '';
+  const div = $('#listeProjets'); div.innerHTML = '';
+  if (!liste.length) div.innerHTML = '<p class="doux" style="padding:14px;margin:0">Aucun projet pour l\'instant.</p>';
+  for (const p of liste) {
+    const l = document.createElement('div'); l.className = 'projet';
+    l.innerHTML = '<b></b>' + (p.git ? '<span class="tag">git</span>' : '') + '<button class="btn petit">Ouvrir</button>';
+    l.querySelector('b').textContent = p.nom;
+    l.querySelector('button').onclick = () => { $('#projet').value = p.nom; $('#projet').onchange(); document.querySelector('nav button[data-vue=claude]').click(); };
+    div.appendChild(l);
+  }
+}
+$('#projet').onchange = () => { localStorage.projet = projet(); };
+$('#creer').onclick = async () => {
+  try { await api('/api/projets', {nom: $('#nomProjet').value}); localStorage.projet = $('#nomProjet').value; $('#nomProjet').value = ''; chargerProjets(); }
+  catch (e) { alert(e.message); }
+};
+$('#cloner').onclick = async () => {
+  try {
+    const t = await api('/api/projets/cloner', {url: $('#urlDepot').value});
+    $('#cloner').disabled = true;
+    let texte = '';
+    await suivre(t.id, l => texte += l + '\n', f => { $('#cloner').disabled = false; if (f.code) alert(texte || 'Échec du clonage'); else $('#urlDepot').value = ''; chargerProjets(); });
+  } catch (e) { alert(e.message); }
+};
+
+// ---------- Terminal ----------
+let tacheTerminal = null;
+async function executer(cmd) {
+  cmd = cmd || $('#commande').value.trim(); if (!cmd) return;
+  const s = $('#sortie'); s.textContent = '$ ' + cmd + '\n';
+  try {
+    const t = await api('/api/terminal', {commande: cmd, projet: projet()});
+    tacheTerminal = t.id; $('#stopTerminal').classList.remove('cache');
+    await suivre(t.id, l => { s.textContent += l + '\n'; s.scrollTop = s.scrollHeight; },
+                 f => { s.textContent += '\n[fin, code ' + f.code + ']'; });
+  } catch (e) { s.textContent += e.message; }
+  tacheTerminal = null; $('#stopTerminal').classList.add('cache');
+}
+$('#executer').onclick = () => executer();
+$('#commande').addEventListener('keydown', e => { if (e.key === 'Enter') executer(); });
+document.querySelectorAll('.raccourci').forEach(b => b.onclick = () => executer(b.textContent));
+$('#stopTerminal').onclick = () => tacheTerminal && api('/api/tache/' + tacheTerminal + '/arreter', {});
+
+// ---------- Réglages, actions ----------
+async function chargerEtat() {
+  let e;
+  try { e = await api('/api/etat'); } catch (err) { $('#etatClaude').textContent = 'hors ligne'; $('#etatClaude').className = 'pastille err'; alert(err.message); return; }
+  $('#etatClaude').textContent = e.claude ? (e.connecte ? 'prêt' : 'à connecter') : 'non installé';
+  $('#etatClaude').className = 'pastille ' + (e.claude && e.connecte ? 'ok' : 'err');
+  const v = [['Claude Code', e.claude], ['Node.js', e.node], ['Git', e.git], ['GitHub CLI', e.gh], ['Python', e.python], ['Termux', e.termux ? 'oui' : 'non']];
+  $('#versions').innerHTML = '';
+  for (const [n, x] of v) { const a = document.createElement('span'), b = document.createElement('span'); a.textContent = n; b.textContent = x || '— absent'; $('#versions').append(a, b); }
+  $('#connexion').textContent = e.connecte ? 'Claude Code est connecté.' : 'Pas encore connecté : dans Termux, tape « claude » une fois et suis la connexion. Ou colle une clé API ci-dessous.';
+  $('#dossierProjets').textContent = 'Dossier : ' + e.projets_dossier;
+  const a = e.assistant;
+  $('#assistantEtat').textContent = !a.installe ? 'Pas encore installé.' : a.pid ? 'En marche : ' + a.url : 'Installé, arrêté.';
+  $('#assistantInstaller').textContent = a.installe ? 'Mettre à jour Assistant IA' : 'Installer Assistant IA';
+  $('#assistantDemarrer').disabled = !a.installe; $('#assistantArreter').disabled = !a.pid;
+  const r = await api('/api/reglages');
+  $('#mode').value = r.mode; $('#modele').value = r.modele || ''; $('#cle').value = r.cle_api || '';
+  const j = await api('/api/assistant/journal'); $('#assistantJournal').textContent = j.texte || '—';
+}
+$('#sauver').onclick = async () => { await api('/api/reglages', {cle_api: $('#cle').value, modele: $('#modele').value}); chargerEtat(); };
+async function action(nom, sortie) {
+  sortie.classList.remove('cache'); sortie.textContent = '';
+  document.querySelectorAll('.action,#assistantInstaller').forEach(b => b.disabled = true);
+  try {
+    const t = await api('/api/action', {action: nom});
+    sortie.textContent = '▶ ' + t.titre + '\n';
+    await suivre(t.id, l => { sortie.textContent += l + '\n'; sortie.scrollTop = sortie.scrollHeight; },
+                 f => { sortie.textContent += f.code === 0 ? '\n✔ Terminé' : '\n✖ Échec (code ' + f.code + ')'; });
+  } catch (e) { sortie.textContent += e.message; }
+  document.querySelectorAll('.action,#assistantInstaller').forEach(b => b.disabled = false);
+  chargerEtat();
+}
+document.querySelectorAll('.action').forEach(b => b.onclick = () => action(b.dataset.action, $('#sortieAction')));
+$('#assistantInstaller').onclick = () => action('installer-assistant', $('#assistantJournal'));
+$('#assistantDemarrer').onclick = async () => {
+  try { const a = await api('/api/assistant/demarrer', {}); await attendre(2500); window.open(a.url, '_blank'); chargerEtat(); }
+  catch (e) { alert(e.message); }
+};
+$('#assistantArreter').onclick = async () => { await api('/api/assistant/arreter', {}); chargerEtat(); };
+
+chargerProjets().catch(() => {});
+chargerEtat();
+</script>
+</body>
+</html>

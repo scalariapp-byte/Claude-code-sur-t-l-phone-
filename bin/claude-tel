@@ -1,0 +1,17 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Démarre l'interface Claude Code (si besoin) et l'ouvre dans le navigateur du téléphone.
+DOSSIER="@DOSSIER@"
+PORT="${CLAUDE_TEL_PORT:-8765}"
+LOG="$HOME/.claude-telephone/interface.log"
+mkdir -p "$HOME/.claude-telephone"
+if [ "$1" = stop ]; then
+  pkill -f "$DOSSIER/interface/serveur.py"; termux-wake-unlock 2>/dev/null; echo "Interface arrêtée."; exit 0
+fi
+if ! curl -s -o /dev/null "http://127.0.0.1:$PORT/"; then
+  termux-wake-lock 2>/dev/null || true          # Android n'endort pas Termux pendant que Claude travaille
+  nohup python "$DOSSIER/interface/serveur.py" >>"$LOG" 2>&1 &
+  for _ in $(seq 20); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.3; done
+fi
+URL="http://127.0.0.1:$PORT/#jeton=$(python "$DOSSIER/interface/serveur.py" --jeton)"
+termux-open-url "$URL" 2>/dev/null || echo "Ouvre : $URL"
+echo "Interface : http://127.0.0.1:$PORT/   (pour l'arrêter : claude-tel stop)"
