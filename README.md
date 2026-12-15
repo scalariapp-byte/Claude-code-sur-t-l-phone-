@@ -17,8 +17,10 @@ Un environnement **Claude Code** complet sur ton téléphone Android, avec **Ter
 3. Dans Termux, colle :
 
 ```bash
-pkg install -y git && git clone https://github.com/scalariapp-byte/Claude-code-sur-t-l-phone-.git ~/claude-telephone && bash ~/claude-telephone/install.sh --assistant
+pkg update -y && pkg upgrade -y -o Dpkg::Options::=--force-confnew && pkg install -y git && git clone https://github.com/scalariapp-byte/Claude-code-sur-t-l-phone-.git ~/claude-telephone && bash ~/claude-telephone/install.sh --assistant
 ```
+
+La première ligne met tout Termux à jour : sans elle, git peut s'arrêter sur `CANNOT LINK EXECUTABLE … libcrypto.so` (paquets à moitié à jour).
 
 Retire `--assistant` si tu ne veux pas Assistant IA tout de suite : tu pourras l'installer depuis l'onglet **Assistant IA**.
 

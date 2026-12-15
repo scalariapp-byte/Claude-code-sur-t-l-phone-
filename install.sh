@@ -13,10 +13,13 @@ if [ -z "$PREFIX" ] || [ ! -d "$PREFIX" ]; then
   echo "Ce script est fait pour Termux (application Android, à prendre sur F-Droid ou GitHub)." >&2; exit 1
 fi
 
-bleu "Mise à jour de Termux"
-yes | pkg update -y || true
+bleu "Mise à jour de Termux (tous les paquets : sinon git ou node ne trouvent pas leurs bibliothèques)"
+export DEBIAN_FRONTEND=noninteractive
+APT_OPTS=(-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confnew)
+pkg update -y
+pkg upgrade -y "${APT_OPTS[@]}"
 bleu "Logiciels de base (Node.js, Git, Python, GitHub CLI…)"
-pkg install -y nodejs-lts git python gh openssh ripgrep proot termux-api curl
+pkg install -y "${APT_OPTS[@]}" nodejs-lts git python gh openssh ripgrep proot termux-api curl
 
 # Le code de l'interface : le dépôt actuel s'il est lancé depuis lui, sinon on le clone
 ICI="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
