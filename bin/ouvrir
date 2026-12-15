@@ -1,0 +1,13 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Ouvre une adresse dans le Chrome principal du téléphone (pas sa copie « appli double »).
+#   ouvrir http://127.0.0.1:8765/
+# Autre navigateur : CLAUDE_TEL_NAVIGATEUR=org.mozilla.firefox (nom du paquet Android) ; « choix » = laisser Android demander.
+URL="$1"
+NAV="${CLAUDE_TEL_NAVIGATEUR:-$(cat "$HOME/.claude-telephone/navigateur" 2>/dev/null)}"
+NAV="${NAV:-com.android.chrome}"
+if [ "$NAV" != choix ] && command -v am >/dev/null; then
+  # --user 0 : le profil principal d'Android ; les applis doubles vivent dans un autre profil (999)
+  sortie=$(am start --user 0 -a android.intent.action.VIEW -d "$URL" "$NAV" 2>&1)
+  if [ $? -eq 0 ] && ! printf '%s' "$sortie" | grep -qi "error\|exception"; then exit 0; fi
+fi
+termux-open-url "$URL" 2>/dev/null || echo "Ouvre : $URL"

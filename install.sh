@@ -34,14 +34,7 @@ fi
 bash "$DOSSIER/scripts/installer-claude.sh" "$@"
 
 bleu "Commandes « claude-tel » et « assistant-ia »"
-for c in claude-tel assistant-ia; do
-  sed "s#@DOSSIER@#$DOSSIER#g" "$DOSSIER/bin/$c" > "$PREFIX/bin/$c"; chmod +x "$PREFIX/bin/$c"
-done
-# Raccourcis pour le widget Termux:Widget (écran d'accueil d'Android)
-mkdir -p "$HOME/.shortcuts"
-printf '#!/data/data/com.termux/files/usr/bin/bash\nclaude-tel\n' > "$HOME/.shortcuts/Claude Code"
-printf '#!/data/data/com.termux/files/usr/bin/bash\nassistant-ia\n' > "$HOME/.shortcuts/Assistant IA"
-chmod +x "$HOME/.shortcuts/"*
+bash "$DOSSIER/scripts/installer-commandes.sh"
 mkdir -p "$HOME/projets"
 
 case " $* " in *" --assistant "*) bash "$DOSSIER/scripts/installer-assistant-ia.sh" ;; esac

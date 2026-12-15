@@ -13,5 +13,5 @@ if ! curl -s -o /dev/null "http://127.0.0.1:$PORT/"; then
   for _ in $(seq 20); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.3; done
 fi
 URL="http://127.0.0.1:$PORT/#jeton=$(python "$DOSSIER/interface/serveur.py" --jeton)"
-termux-open-url "$URL" 2>/dev/null || echo "Ouvre : $URL"
+ouvrir "$URL"
 echo "Interface : http://127.0.0.1:$PORT/   (pour l'arrêter : claude-tel stop)"

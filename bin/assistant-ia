@@ -9,4 +9,4 @@ if ! curl -s -o /dev/null http://127.0.0.1:8090/; then
   echo $! > "$HOME/.claude-telephone/assistant-ia.pid"
   for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8090/ && break; sleep 0.5; done
 fi
-termux-open-url http://127.0.0.1:8090/ 2>/dev/null || echo "Ouvre : http://127.0.0.1:8090/"
+ouvrir http://127.0.0.1:8090/
