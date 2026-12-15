@@ -15,7 +15,9 @@ ubuntu() {
   if [ ! -d "$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu" ]; then
     proot-distro install ubuntu
   fi
-  proot-distro login ubuntu -- bash -c '
+  # PATH d'Ubuntu seulement : sinon proot-distro y ajoute les programmes de Termux (node, claude) et on reprend ceux d'Android
+  proot-distro login ubuntu -- /usr/bin/env -i HOME=/root TERM="${TERM:-xterm}" LANG=C.UTF-8 \
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -c '
     set -e
     export DEBIAN_FRONTEND=noninteractive
     if ! command -v node >/dev/null; then
@@ -27,14 +29,16 @@ ubuntu() {
     npm install -g @anthropic-ai/claude-code@latest --allow-scripts=@anthropic-ai/claude-code 2>/dev/null \
       || npm install -g @anthropic-ai/claude-code@latest
     node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"   # met en place le vrai programme, même si npm a sauté cette étape
+    claude --version
   '
+  npm uninstall -g @anthropic-ai/claude-code >/dev/null 2>&1 || true
   rm -f "$PREFIX/bin/claude"       # jamais écrire à travers un ancien lien npm
   cat > "$PREFIX/bin/claude" <<'W'
 #!/data/data/com.termux/files/usr/bin/bash
 # Claude Code dans Ubuntu (proot-distro) : ton dossier Termux (~) y est /root
 d="$PWD"; case "$d" in "$HOME"*) d="/root${d#"$HOME"}";; *) d=/root;; esac
 exec proot-distro login ubuntu --termux-home --shared-tmp -- \
-  env -C "$d" USE_BUILTIN_RIPGREP=0 ${ANTHROPIC_API_KEY:+ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"} claude "$@"
+  env -C "$d" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin USE_BUILTIN_RIPGREP=0 ${ANTHROPIC_API_KEY:+ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"} claude "$@"
 W
   chmod +x "$PREFIX/bin/claude"
   echo ubuntu > "$MARQUE"
