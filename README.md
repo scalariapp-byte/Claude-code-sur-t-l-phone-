@@ -52,6 +52,8 @@ Pour réinstaller ou mettre à jour Claude Code seul : `bash ~/claude-telephone/
 
 Les pages s'ouvrent dans le **Chrome principal**, même si le téléphone a une copie de Chrome (« appli double »). Pour un autre navigateur, écris son nom de paquet Android dans `~/.claude-telephone/navigateur` (par exemple `org.mozilla.firefox`), ou `choix` pour qu'Android demande.
 
+Pour ouvrir Assistant IA comme une appli, **sans la barre de Chrome** : ouvre `http://127.0.0.1:8090/` dans Chrome, menu ⋮ → **Ajouter à l'écran d'accueil** (ou **Installer l'appli**). Même chose pour l'interface (`claude-tel`).
+
 Avec Termux:Widget, les raccourcis **Claude Code** et **Assistant IA** apparaissent dans le widget.
 
 ## Où sont les fichiers

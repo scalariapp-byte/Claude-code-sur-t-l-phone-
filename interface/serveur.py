@@ -235,9 +235,7 @@ def assistant_demarrer():
         raise ValueError("Assistant IA n'est pas encore installé.")
     if assistant_pid():
         return assistant_etat()
-    cmd = [sys.executable, "lancer.py", "--sans-navigateur"]
-    if shutil.which("termux-chroot"):       # donne un vrai /tmp au code d'Assistant IA
-        cmd = ["termux-chroot", *cmd]
+    cmd = [sys.executable, "lancer.py", "--sans-navigateur"]   # pas de termux-chroot : Claude (dans Ubuntu) ne se lance pas depuis un autre proot
     env = env_claude()
     env["ACCUEIL_PORT"] = str(PORT_ASSISTANT)
     log = open(JOURNAL_ASSISTANT, "a")

@@ -4,7 +4,7 @@ DOSSIER="${ASSISTANT_IA_DOSSIER_CODE:-$HOME/assistant-ia}"
 [ -f "$DOSSIER/lancer.py" ] || { echo "Assistant IA n'est pas installé : bash @DOSSIER@/scripts/installer-assistant-ia.sh"; exit 1; }
 if ! curl -s -o /dev/null http://127.0.0.1:8090/; then
   cd "$DOSSIER"
-  CMD=(python lancer.py --sans-navigateur); command -v termux-chroot >/dev/null && CMD=(termux-chroot "${CMD[@]}")
+  CMD=(python lancer.py --sans-navigateur)
   ACCUEIL_PORT=8090 USE_BUILTIN_RIPGREP=0 nohup "${CMD[@]}" >>"$HOME/.claude-telephone/assistant-ia.log" 2>&1 &
   echo $! > "$HOME/.claude-telephone/assistant-ia.pid"
   for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8090/ && break; sleep 0.5; done
