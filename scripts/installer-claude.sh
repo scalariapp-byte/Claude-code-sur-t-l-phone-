@@ -12,8 +12,9 @@ ubuntu() {
   pkg install -y proot-distro
   # l'ancienne installation npm de Termux ne peut pas marcher : on la retire (sinon elle cache la bonne commande)
   npm uninstall -g @anthropic-ai/claude-code >/dev/null 2>&1 || true
-  if [ ! -d "$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu" ]; then
-    proot-distro install ubuntu
+  # Ubuntu déjà là ? (proot-distro 5 : containers/ubuntu ; avant : installed-rootfs/ubuntu)
+  if [ ! -d "$PREFIX/var/lib/proot-distro/containers/ubuntu" ] && [ ! -d "$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu" ]; then
+    proot-distro install ubuntu || proot-distro login ubuntu -- /bin/true   # « already exists » n'est pas une erreur
   fi
   # PATH d'Ubuntu seulement : sinon proot-distro y ajoute les programmes de Termux (node, claude) et on reprend ceux d'Android
   proot-distro login ubuntu -- /usr/bin/env -i HOME=/root TERM="${TERM:-xterm}" LANG=C.UTF-8 \
