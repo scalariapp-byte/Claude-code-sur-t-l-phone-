@@ -113,6 +113,7 @@ pre{font:12.5px/1.4 ui-monospace,Menlo,monospace;background:#0d0d0c;border:1px s
       <p class="doux" style="margin:0">Le tableau de bord de tes projets avec Claude Code : journal, projets, tokens, conversations. Il s'ouvre dans le navigateur du téléphone.</p>
       <p id="assistantEtat" class="doux"></p>
       <button class="btn principal" id="assistantInstaller">Installer Assistant IA</button>
+      <pre id="assistantSortie" class="cache" style="max-height:40vh"></pre>
       <div class="rangee"><button class="btn" id="assistantDemarrer" style="flex:1">Démarrer et ouvrir</button><button class="btn" id="assistantArreter">Arrêter</button></div>
       <p class="doux" style="margin:0;font-size:12.5px">Sur téléphone, les parties propres à Windows (fenêtres, mode jeu, Blender…) restent inactives.</p>
     </div>
@@ -301,20 +302,29 @@ async function chargerEtat() {
   const j = await api('/api/assistant/journal'); $('#assistantJournal').textContent = j.texte || '—';
 }
 $('#sauver').onclick = async () => { await api('/api/reglages', {cle_api: $('#cle').value, modele: $('#modele').value}); chargerEtat(); };
-async function action(nom, sortie) {
+async function action(nom, sortie) {   // renvoie true si l'action a réussi
+  let ok = false;
   sortie.classList.remove('cache'); sortie.textContent = '';
   document.querySelectorAll('.action,#assistantInstaller').forEach(b => b.disabled = true);
   try {
     const t = await api('/api/action', {action: nom});
     sortie.textContent = '▶ ' + t.titre + '\n';
     await suivre(t.id, l => { sortie.textContent += l + '\n'; sortie.scrollTop = sortie.scrollHeight; },
-                 f => { sortie.textContent += f.code === 0 ? '\n✔ Terminé' : '\n✖ Échec (code ' + f.code + ')'; });
+                 f => { ok = f.code === 0; sortie.textContent += ok ? '\n✔ Terminé' : '\n✖ Échec (code ' + f.code + ') : envoie une capture de ce cadre'; });
   } catch (e) { sortie.textContent += e.message; }
   document.querySelectorAll('.action,#assistantInstaller').forEach(b => b.disabled = false);
-  chargerEtat();
+  await chargerEtat();
+  return ok;
 }
 document.querySelectorAll('.action').forEach(b => b.onclick = () => action(b.dataset.action, $('#sortieAction')));
-$('#assistantInstaller').onclick = () => action('installer-assistant', $('#assistantJournal'));
+$('#assistantInstaller').onclick = async () => {
+  const sortie = $('#assistantSortie'), tournait = !$('#assistantArreter').disabled;
+  if (!(await action('installer-assistant', sortie)) || !tournait) return;
+  sortie.textContent += '\n↻ Redémarrage d\'Assistant IA pour prendre la nouvelle version…';
+  try { await api('/api/assistant/arreter', {}); await attendre(1000); await api('/api/assistant/demarrer', {}); sortie.textContent += '\n✔ Redémarré : recharge sa page dans Chrome.'; }
+  catch (e) { sortie.textContent += '\n' + e.message; }
+  chargerEtat();
+};
 $('#assistantDemarrer').onclick = async () => {
   try { const a = await api('/api/assistant/demarrer', {}); await attendre(2500); window.open(a.url, '_blank'); chargerEtat(); }
   catch (e) { alert(e.message); }
