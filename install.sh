@@ -2,7 +2,6 @@
 # Installe l'environnement Claude Code sur ton téléphone (Termux), avec son interface.
 #   bash install.sh             Claude Code + interface
 #   bash install.sh --assistant ajoute aussi Assistant IA
-#   bash install.sh --ubuntu    Claude Code dans un Ubuntu (proot), si la version directe ne marche pas
 set -e
 DEPOT="${CLAUDE_TEL_DEPOT:-https://github.com/scalariapp-byte/Claude-code-sur-t-l-phone-.git}"
 BRANCHE="${CLAUDE_TEL_BRANCHE:-}"

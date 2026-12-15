@@ -34,15 +34,11 @@ claude-tel
 
 Elle s'ouvre dans le navigateur à l'adresse `http://127.0.0.1:8765/`. Dans Chrome, « Ajouter à l'écran d'accueil » en fait une appli.
 
-### Si Claude Code ne démarre pas
+### Comment Claude Code tourne sur Android
 
-Sur certains téléphones, Claude Code ne tourne pas directement dans Termux. Il peut alors tourner dans un petit Ubuntu :
+Claude Code n'existe pas en version Android. L'installation le met donc dans un petit Ubuntu (proot-distro) : compte 5 à 10 minutes la première fois. La commande `claude` de Termux le lance là-bas, avec ton dossier Termux, tes projets et ta connexion partagés. Pour toi, rien ne change.
 
-```bash
-bash ~/claude-telephone/install.sh --ubuntu
-```
-
-Rien d'autre ne change : la commande `claude` et l'interface marchent pareil.
+Pour réinstaller ou mettre à jour Claude Code seul : `bash ~/claude-telephone/scripts/installer-claude.sh`.
 
 ## Commandes
 

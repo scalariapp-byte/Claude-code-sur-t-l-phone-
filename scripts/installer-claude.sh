@@ -1,31 +1,57 @@
 #!/usr/bin/env bash
-# Installe ou met à jour Claude Code dans Termux.  --ubuntu : dans un Ubuntu proot à la place.
+# Installe ou met à jour Claude Code.
+# Sur Termux (Android), Claude Code n'existe pas en version Android : il tourne dans un petit Ubuntu (proot-distro),
+# et la commande « claude » de Termux l'y lance. Ton dossier Termux (~) y est /root : tes projets et ta connexion sont partagés.
 set -e
 export USE_BUILTIN_RIPGREP=0
+MARQUE="$HOME/.claude-telephone/mode-claude"
+mkdir -p "$HOME/.claude-telephone"
+
 ubuntu() {
-  echo "-> Claude Code dans Ubuntu (proot-distro), c'est plus long la première fois"
+  echo "-> Claude Code dans Ubuntu (proot-distro) : la première fois, compte 5 à 10 minutes"
   pkg install -y proot-distro
-  proot-distro list 2>/dev/null | grep -q "ubuntu.*installed" || proot-distro install ubuntu || true
-  proot-distro login ubuntu -- bash -c 'set -e; command -v node >/dev/null || { apt-get update && apt-get install -y curl ca-certificates git ripgrep && curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && apt-get install -y nodejs; }; npm install -g @anthropic-ai/claude-code@latest'
+  # l'ancienne installation npm de Termux ne peut pas marcher : on la retire (sinon elle cache la bonne commande)
+  npm uninstall -g @anthropic-ai/claude-code >/dev/null 2>&1 || true
+  if [ ! -d "$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu" ]; then
+    proot-distro install ubuntu
+  fi
+  proot-distro login ubuntu -- bash -c '
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    if ! command -v node >/dev/null; then
+      apt-get update
+      apt-get install -y curl ca-certificates git ripgrep
+      curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+      apt-get install -y nodejs
+    fi
+    npm install -g @anthropic-ai/claude-code@latest --allow-scripts=@anthropic-ai/claude-code 2>/dev/null \
+      || npm install -g @anthropic-ai/claude-code@latest
+    node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"   # met en place le vrai programme, même si npm a sauté cette étape
+  '
+  rm -f "$PREFIX/bin/claude"       # jamais écrire à travers un ancien lien npm
   cat > "$PREFIX/bin/claude" <<'W'
 #!/data/data/com.termux/files/usr/bin/bash
-# Claude Code dans Ubuntu : ton dossier Termux (~) y est /root
+# Claude Code dans Ubuntu (proot-distro) : ton dossier Termux (~) y est /root
 d="$PWD"; case "$d" in "$HOME"*) d="/root${d#"$HOME"}";; *) d=/root;; esac
-exec proot-distro login ubuntu --termux-home --shared-tmp -- env -C "$d" USE_BUILTIN_RIPGREP=0 ${ANTHROPIC_API_KEY:+ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"} claude "$@"
+exec proot-distro login ubuntu --termux-home --shared-tmp -- \
+  env -C "$d" USE_BUILTIN_RIPGREP=0 ${ANTHROPIC_API_KEY:+ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"} claude "$@"
 W
   chmod +x "$PREFIX/bin/claude"
-  mkdir -p "$HOME/.claude-telephone"; echo ubuntu > "$HOME/.claude-telephone/mode-claude"
+  echo ubuntu > "$MARQUE"
 }
-if [ "$1" = "--ubuntu" ] || [ "$(cat "$HOME/.claude-telephone/mode-claude" 2>/dev/null)" = ubuntu ]; then
-  ubuntu
+
+if [ -n "$PREFIX" ] && command -v pkg >/dev/null; then
+  ubuntu                           # Termux : toujours par Ubuntu
 else
   echo "-> Claude Code (npm)"
-  npm install -g @anthropic-ai/claude-code@latest
+  npm install -g @anthropic-ai/claude-code@latest --allow-scripts=@anthropic-ai/claude-code 2>/dev/null \
+    || npm install -g @anthropic-ai/claude-code@latest
+  node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs" || true
 fi
+
 if claude --version; then
   echo "Claude Code est installé."
 else
-  echo "Claude Code ne démarre pas directement sur ce téléphone." >&2
-  echo "Relance avec :  bash install.sh --ubuntu   (il tournera dans un petit Ubuntu)" >&2
+  echo "Claude Code ne démarre pas. Envoie une capture de ce qui est au-dessus." >&2
   exit 1
 fi
